@@ -2,15 +2,19 @@
 
 ## 1. Introduction
 
-This repository provides pretrained checkpoints, inference code, evaluation utilities, configuration files, and experimental records for the manuscript revision stage.
-
-The complete training framework will be released after final acceptance.
+This repository provides the official LCCMamba training framework, complete
+SHAS and CHS sampling source code, the full loss implementation, pretrained
+checkpoints, inference code, evaluation utilities, and experiment
+configurations.
 
 ## 2. Method overview
 
 LCCMamba is a dual-stream optical/SAR semantic-segmentation model. The released architecture uses a `MambaSeg_t` backbone with stage depths `[2, 2, 8, 2]` and dimensions `[96, 192, 384, 768]`, followed by the full multi-level fusion decoder. The preserved training configurations use SHAS for the unimodal contrastive branches and CHS for the fusion contrastive branch, with a shared sampling budget of 1,024.
 
-The release source is a frozen inference-only snapshot. Model definitions are retained because they are required to load the checkpoints; training code and loss execution paths are not included.
+The training implementation exposes the projection features, all deep-supervision
+heads, the two unimodal heads, and the fused prediction used by the paper loss.
+SHAS and CHS are implemented as independent, parameter-free samplers and share
+one supervised contrastive objective.
 
 ## 3. Repository structure
 
@@ -18,6 +22,15 @@ The release source is a frozen inference-only snapshot. Model definitions are re
 LCCMamba_release/
 ├── README.md
 ├── .gitignore
+├── training/
+│   ├── train.py
+│   ├── model.py
+│   ├── dataset.py
+│   ├── samplers.py
+│   ├── losses.py
+│   └── README.md
+├── tests/
+│   └── test_sampling_and_loss.py
 ├── configs/
 │   ├── whu.yaml
 │   ├── potsdam.yaml
@@ -74,7 +87,53 @@ python -m pip install -r inference/requirements.txt
 
 If the pinned PyTorch build is not compatible with the target machine, install the matching official PyTorch build first and then install the other listed packages without replacing PyTorch.
 
-## 6. Inference
+## 6. Training, SHAS, CHS, and losses
+
+Training and validation splits use the following same-stem layout:
+
+```text
+split/
+├── opt/
+├── sar/
+└── lbl/
+```
+
+Run the full paper objective from the repository root:
+
+```bash
+python -m training.train \
+    --config configs/whu.yaml \
+    --train-root path/to/train \
+    --val-root path/to/val \
+    --output runs/whu_seed42 \
+    --backbone-checkpoint pretrained/vssm1_tiny_0230s_ckpt_epoch_264.pth \
+    --seed 42
+```
+
+The backbone checkpoint option is part of the manuscript setting; omitting it
+trains the two VMamba streams from random initialization.
+
+The exact released objective is:
+
+```text
+L_seg = (CE(x1,Y) + CE(x2,Y) + CE(x3,Y)) / 3
+        + CE(fused,Y)
+        + (CE(branch_A,Y) + CE(branch_B,Y)) / 2
+
+L_con = 0.5 * L_SHAS-A + 0.5 * L_SHAS-B + L_CHS
+L_total = L_seg + 0.05 * L_con
+```
+
+The default sampling budget is 1,024. SHAS uses a 1:1 hard/easy target quota
+and at most 100 views per eligible image/class group. CHS uses equal
+positive/negative budgets, prioritizes strong samples at an 80:20 target
+ratio, and uses at most 50 views per group. Both feed the same supervised
+contrastive loss with temperature 0.1 and base temperature 0.07.
+
+See [`training/README.md`](training/README.md) for the complete data contract,
+resume command, output files, implementation map, and sampler tests.
+
+## 7. Inference
 
 Download the pretrained checkpoint from the GitHub Release assets. For example, to reproduce the WHU-OPT-SAR experiment, download:`LCCMamba_WHU.pth`
 
@@ -111,7 +170,7 @@ as single-channel PNG masks containing predicted class indices.
 Example images are not included because the original datasets are subject to redistribution restrictions.
 
 
-## 7. Evaluation
+## 8. Evaluation
 
 Ground-truth and prediction masks must be single-channel PNG files with identical names and class-index values.
 
@@ -136,7 +195,7 @@ IoU = \frac{F1}{2-F1}
 
 The transformation is applied at the class level and does not imply that separately averaged mIoU and mF1 satisfy the same relationship.
 
-## 8. Complexity analysis
+## 9. Complexity analysis
 
 After downloading the checkpoint from the GitHub Release assets, place it in the `pretrained/` directory. The fixed protocol is batch size 1, FP32, and a `256 × 256` optical/SAR image pair.
 
@@ -155,7 +214,7 @@ python complexity/calculate_flops.py \
 The complexity analysis follows the same evaluation protocol used in the manuscript. The FLOP calculation includes the required handling of Mamba selective scan modules. FLOPs are reported using the convention that `1 MAC = 2 FLOPs`.
 
 
-## 9. Available checkpoints
+## 10. Available checkpoints
 
 Due to GitHub file size limitations, pretrained checkpoints are distributed separately through the GitHub Release assets.
 
@@ -195,11 +254,10 @@ The released checkpoints are described below:
 
 The LCCMamba checkpoints contain the complete model parameters required for inference. The VMamba-Tiny checkpoint is provided as the pretrained backbone initialization weight.
 
-## 10. Dataset description
+## 11. Dataset description
 
 - **WHU-OPT-SAR**: paired four-channel optical and one-channel SAR imagery. The released configuration has eight label indices; the background class is included in OA and omitted from macro IoU/F1, matching the preserved evaluation protocol.
 - **Potsdam**: paired four-channel optical and one-channel auxiliary-modality imagery with six label indices. The preserved report averages IoU/F1 over classes 1–5.
 - **YESeg-OPT-SAR**: paired three-channel optical and one-channel SAR imagery with eight label indices. The preserved report averages IoU/F1 over classes 1–6.
 
 Dataset images and labels are not redistributed. Users must obtain each dataset from its authorized source and reproduce the split described by the corresponding experiment protocol.
-
