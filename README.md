@@ -82,7 +82,7 @@ Or on Windows PowerShell:
 Then install the dependencies:
 
 ```text
-python -m pip install -r inference/requirements.txt
+python -m pip install -r requirements.txt
 ```
 
 If the pinned PyTorch build is not compatible with the target machine, install the matching official PyTorch build first and then install the other listed packages without replacing PyTorch.
@@ -129,6 +129,12 @@ and at most 100 views per eligible image/class group. CHS uses equal
 positive/negative budgets, prioritizes strong samples at an 80:20 target
 ratio, and uses at most 50 views per group. Both feed the same supervised
 contrastive loss with temperature 0.1 and base temperature 0.07.
+
+The `sampling.SHAS.enabled` and `sampling.CHS.enabled` switches in each YAML
+configuration enable or disable their respective contrastive branches. SHAS
+uses prediction disagreement to define hard pixels, so its released and
+currently supported `hard_mode` is `pred`; unsupported values fail with a
+clear error instead of being silently ignored.
 
 See [`training/README.md`](training/README.md) for the complete data contract,
 resume command, output files, implementation map, and sampler tests.

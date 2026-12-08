@@ -1,0 +1,2 @@
+# Unified installation entry point for training, evaluation, and inference.
+-r inference/requirements.txt

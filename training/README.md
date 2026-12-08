@@ -46,6 +46,10 @@ budgets; within each budget it prioritizes strong samples at an 80:20 target
 ratio. The shared total sampling budget is 1,024, with per-group caps of 100
 views for SHAS and 50 for CHS.
 
+The YAML `enabled` switches are honored independently for SHAS and CHS. The
+released SHAS definition uses `hard_mode: pred`; other values are rejected so
+that a configuration cannot silently select an unimplemented sampling rule.
+
 The complete selection rules are in `samplers.py`; the shared contrastive
 objective and exact loss composition are in `losses.py`.
 

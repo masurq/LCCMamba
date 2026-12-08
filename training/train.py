@@ -120,6 +120,9 @@ def main() -> None:
         max_samples=int(sampling["sampling_budget"]),
         shas_max_views=int(sampling["SHAS"]["max_views"]),
         chs_max_views=int(sampling["CHS"]["max_views"]),
+        shas_enabled=bool(sampling["SHAS"]["enabled"]),
+        chs_enabled=bool(sampling["CHS"]["enabled"]),
+        shas_hard_mode=str(sampling["SHAS"]["hard_mode"]),
         branch_weights=tuple(float(contrastive["loss_weights"]["branches"][name]) for name in ("SHAS_A", "SHAS_B", "CHS")),
     ).to(device)
     optimizer = torch.optim.AdamW(

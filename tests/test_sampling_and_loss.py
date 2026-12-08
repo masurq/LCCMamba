@@ -57,3 +57,30 @@ def test_full_loss_formula_backpropagates():
     loss.backward()
     assert logits["logits"].grad is not None
 
+
+def test_sampler_enable_flags_disable_contrastive_branches():
+    target = torch.zeros((1, 4, 4), dtype=torch.long)
+    features = {
+        name: torch.randn(1, 4, 2, 2, requires_grad=True)
+        for name in ("proj1", "proj2", "proj_fuse")
+    }
+    logits = {
+        name: torch.randn(1, 2, 4, 4, requires_grad=True)
+        for name in ("x1", "x2", "x3", "logits", "seg1_logits", "seg2_logits")
+    }
+    objective = LCCMambaLoss(shas_enabled=False, chs_enabled=False)
+    loss, components = objective(features, logits, target)
+    assert components["shas_a"].item() == 0.0
+    assert components["shas_b"].item() == 0.0
+    assert components["chs"].item() == 0.0
+    loss.backward()
+    assert logits["logits"].grad is not None
+
+
+def test_unknown_shas_hard_mode_is_rejected():
+    try:
+        LCCMambaLoss(shas_hard_mode="unknown")
+    except ValueError as error:
+        assert "hard_mode" in str(error)
+    else:
+        raise AssertionError("unsupported hard_mode must not be silently ignored")
